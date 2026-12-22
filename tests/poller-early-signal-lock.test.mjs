@@ -61,6 +61,15 @@ async function waitForLock(lockFile, timeoutMs = 2000) {
   }
 }
 
+/** Wait until the stubbed process.exit has been called (it runs after the async lock release). */
+async function waitForExit(calls, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  while (calls.length === 0) {
+    if (Date.now() > deadline) throw new Error("waitForExit timed out");
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
 /** Wait until the lock file is gone (released) or timeout. */
 async function waitForUnlock(lockFile, timeoutMs = 2000) {
   const deadline = Date.now() + timeoutMs;
@@ -104,6 +113,7 @@ test("early SIGTERM after lock acquisition releases the instance lock", async ()
 
     await waitForUnlock(lockFile);
     assert.equal(existsSync(lockFile), false, "lock must be released by the early handler");
+    await waitForExit(exitStub.calls);
     assert.ok(exitStub.calls.length > 0, "early handler should call process.exit");
   } finally {
     exitStub.restore();
@@ -128,6 +138,7 @@ test("early SIGINT after lock acquisition releases the instance lock", async () 
 
     await waitForUnlock(lockFile);
     assert.equal(existsSync(lockFile), false, "lock must be released by the early handler");
+    await waitForExit(exitStub.calls);
     assert.ok(exitStub.calls.length > 0, "early handler should call process.exit");
   } finally {
     exitStub.restore();
